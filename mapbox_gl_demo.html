@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>GeoPIP + Mapbox GL JS Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
+    <style>
+        body { margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .info-box {
+            position: absolute; top: 10px; left: 10px; z-index: 1;
+            background: white; padding: 12px 16px; border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15); max-width: 320px;
+        }
+        .info-box h3 { margin: 0 0 8px; }
+        .info-box p { margin: 4px 0; font-size: 14px; color: #555; }
+        #result { font-weight: bold; font-size: 16px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="info-box">
+    <h3>🗺️ GeoPIP Demo</h3>
+    <p>Click anywhere on the map to test if the point is inside the polygon.</p>
+    <p id="result">Click the map...</p>
+</div>
+
+<script>
+/**
+ * CLIENT-SIDE Point-in-Polygon (Ray Casting)
+ * This is the same algorithm as GeoPIP's Python version,
+ * ported to JavaScript for client-side use with Mapbox GL JS.
+ */
+function pointInPolygon(x, y, polygon) {
+    let inside = false;
+    const n = polygon.length;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+        const [xi, yi] = polygon[i];
+        const [xj, yj] = polygon[j];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// Define a polygon (GeoJSON coordinates: [lng, lat])
+const polygonCoords = [
+    [-73.9819, 40.7681],
+    [-73.9580, 40.8006],
+    [-73.9492, 40.7968],
+    [-73.9731, 40.7644],
+    [-73.9819, 40.7681]  // close the ring
+];
+
+// -- Replace with your Mapbox token --
+mapboxgl.accessToken = 'YOUR_MAPBOX_TOKEN_HERE';
+
+const map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/mapbox/light-v11',
+    center: [-73.965, 40.782],
+    zoom: 13
+});
+
+map.on('load', () => {
+    // Draw the polygon on the map
+    map.addSource('polygon', {
+        type: 'geojson',
+        data: {
+            type: 'Feature',
+            geometry: { type: 'Polygon', coordinates: [polygonCoords] }
+        }
+    });
+
+    map.addLayer({
+        id: 'polygon-fill',
+        type: 'fill',
+        source: 'polygon',
+        paint: { 'fill-color': '#3b82f6', 'fill-opacity': 0.25 }
+    });
+
+    map.addLayer({
+        id: 'polygon-border',
+        type: 'line',
+        source: 'polygon',
+        paint: { 'line-color': '#2563eb', 'line-width': 2 }
+    });
+});
+
+// Click handler - test point-in-polygon
+let marker;
+map.on('click', (e) => {
+    const { lng, lat } = e.lngLat;
+
+    // Use the ray casting algorithm (same as GeoPIP Python)
+    const inside = pointInPolygon(lng, lat, polygonCoords);
+
+    // Update UI
+    const resultEl = document.getElementById('result');
+    resultEl.textContent = inside
+        ? `✅ INSIDE (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+        : `❌ OUTSIDE (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    resultEl.style.color = inside ? '#16a34a' : '#dc2626';
+
+    // Place marker
+    if (marker) marker.remove();
+    marker = new mapboxgl.Marker({ color: inside ? '#16a34a' : '#dc2626' })
+        .setLngLat([lng, lat])
+        .addTo(map);
+});
+</script>
+</body>
+</html>
